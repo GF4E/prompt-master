@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Credit Card Benefits Analyzer</title>
+<style>
+:root {
+  --bg: #f8f9fa; --surface: #ffffff; --text: #212529; --text-muted: #6c757d;
+  --border: #dee2e6; --input-bg: #fff; --input-border: #ced4da;
+  --amber-bg: #fff3cd; --amber-text: #856404; --amber-border: #ffc107;
+  --green-bg: #d4edda; --green-text: #155724; --green-border: #28a745;
+  --primary: #4361ee; --primary-hover: #3a56d4; --danger: #dc3545;
+  --tab-active: #4361ee; --tab-inactive: #6c757d;
+  --bar-positive: #28a745; --bar-negative: #dc3545; --bar-fee: #6c757d;
+  --shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+[data-theme="dark"] {
+  --bg: #1a1a2e; --surface: #16213e; --text: #e0e0e0; --text-muted: #a0a0a0;
+  --border: #2a2a4a; --input-bg: #1a1a2e; --input-border: #3a3a5a;
+  --amber-bg: #3d3200; --amber-text: #ffc107; --amber-border: #ffc107;
+  --green-bg: #0a2e14; --green-text: #66bb6a; --green-border: #66bb6a;
+  --primary: #5c7cfa; --primary-hover: #748ffc; --danger: #ff6b6b;
+  --tab-active: #5c7cfa; --tab-inactive: #a0a0a0;
+  --bar-positive: #66bb6a; --bar-negative: #ff6b6b; --bar-fee: #a0a0a0;
+  --shadow: 0 1px 3px rgba(0,0,0,0.4);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+.container { max-width: 1200px; margin: 0 auto; padding: 16px; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+header h1 { font-size: 1.5rem; font-weight: 700; }
+header p { color: var(--text-muted); font-size: 0.85rem; }
+.theme-toggle { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer; color: var(--text); font-size: 0.85rem; }
+.card-selector { background: var(--surface); border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: var(--shadow); }
+.search-wrap { position: relative; max-width: 500px; }
+.search-wrap input { width: 100%; padding: 10px 14px; border: 1px solid var(--input-border); border-radius: 8px; font-size: 0.95rem; background: var(--input-bg); color: var(--text); }
+.search-wrap input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(67,97,238,0.15); }
+.dropdown { position: absolute; top: 100%; left: 0; right: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; max-height: 260px; overflow-y: auto; z-index: 100; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+.dropdown.show { display: block; }
+.dropdown-item { padding: 10px 14px; cursor: pointer; font-size: 0.9rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.dropdown-item:last-child { border-bottom: none; }
+.dropdown-item:hover { background: var(--primary); color: #fff; }
+.dropdown-item .af { font-size: 0.75rem; color: var(--text-muted); }
+.dropdown-item:hover .af { color: rgba(255,255,255,0.7); }
+.variant-picker { display: none; margin-top: 12px; gap: 8px; align-items: center; flex-wrap: wrap; }
+.variant-picker.show { display: flex; }
+.variant-picker label { font-size: 0.9rem; font-weight: 600; margin-right: 4px; }
+.variant-btn { padding: 6px 16px; border: 2px solid var(--primary); border-radius: 20px; background: transparent; color: var(--primary); cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+.variant-btn.active, .variant-btn:hover { background: var(--primary); color: #fff; }
+.add-btn { padding: 8px 20px; border: none; border-radius: 8px; background: var(--primary); color: #fff; cursor: pointer; font-size: 0.9rem; font-weight: 600; margin-left: 8px; }
+.add-btn:hover { background: var(--primary-hover); }
+.add-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 600; color: #fff; }
+.chip .remove { cursor: pointer; font-size: 1rem; opacity: 0.7; margin-left: 2px; }
+.chip .remove:hover { opacity: 1; }
+.tabs { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 20px; gap: 0; }
+.tab { padding: 10px 20px; cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--tab-inactive); border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all 0.2s; }
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--tab-active); border-bottom-color: var(--tab-active); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.legend { display: flex; gap: 20px; margin-bottom: 16px; flex-wrap: wrap; font-size: 0.82rem; }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-swatch { width: 16px; height: 16px; border-radius: 4px; }
+.table-wrap { overflow-x: auto; border-radius: 8px; box-shadow: var(--shadow); }
+table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: 0.85rem; }
+th { background: var(--surface); padding: 10px 12px; text-align: left; font-weight: 700; border-bottom: 2px solid var(--border); white-space: nowrap; position: sticky; top: 0; z-index: 2; }
+td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.card-header-row td { background: var(--bg); font-weight: 700; font-size: 0.95rem; padding: 12px; cursor: pointer; user-select: none; }
+.card-header-row td:hover { opacity: 0.8; }
+tr.amber { background: var(--amber-bg); }
+tr.amber td { color: var(--amber-text); }
+tr.green { background: var(--green-bg); }
+tr.green td { color: var(--green-text); }
+.maximize-tip { font-style: italic; font-size: 0.8rem; max-width: 250px; }
+.enroll-yes { color: var(--green-text); font-weight: 700; }
+.enroll-no { color: var(--text-muted); }
+.best-badge { background: var(--primary); color: #fff; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 700; }
+.runner-badge { background: var(--text-muted); color: #fff; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; }
+.ftf-free { color: var(--green-text); font-weight: 600; }
+.ftf-yes { color: var(--danger); font-weight: 600; }
+.value-section { background: var(--surface); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 16px; }
+.bar-row { display: flex; align-items: center; margin-bottom: 14px; gap: 12px; }
+.bar-label { min-width: 200px; font-size: 0.85rem; font-weight: 600; text-align: right; }
+.bar-container { flex: 1; display: flex; align-items: center; gap: 8px; }
+.bar { height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; color: #fff; font-size: 0.8rem; font-weight: 700; min-width: 40px; transition: width 0.5s; }
+.bar-credits { background: var(--bar-positive); }
+.bar-fee { background: var(--bar-fee); }
+.bar-net-pos { background: var(--bar-positive); }
+.bar-net-neg { background: var(--bar-negative); }
+.bar-value { font-size: 0.85rem; font-weight: 700; min-width: 60px; }
+.summary-card { background: var(--surface); border-radius: 12px; padding: 16px 20px; box-shadow: var(--shadow); margin-top: 16px; }
+.summary-card h3 { margin-bottom: 8px; font-size: 1rem; }
+.summary-item { font-size: 0.9rem; margin-bottom: 4px; }
+.empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+.empty-state h2 { margin-bottom: 8px; }
+.hidden { display: none !important; }
+@media (max-width: 768px) {
+  header { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .tabs { overflow-x: auto; }
+  .tab { padding: 8px 14px; font-size: 0.82rem; white-space: nowrap; }
+  .bar-label { min-width: 120px; font-size: 0.78rem; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div><h1>Credit Card Benefits Analyzer</h1><p>Compare benefits, find redundancies, optimize your wallet</p></div>
+    <button class="theme-toggle" onclick="toggleTheme()">Dark Mode</button>
+  </header>
+  <div class="card-selector">
+    <div class="search-wrap">
+      <input type="text" id="searchInput" placeholder="Search cards (e.g. AMEX Platinum, Chase Sapphire)..." autocomplete="off">
+      <div class="dropdown" id="dropdown"></div>
+    </div>
+    <div class="variant-picker" id="variantPicker">
+      <label>Type:</label>
+      <button class="variant-btn active" data-variant="personal" onclick="pickVariant('personal',this)">Personal</button>
+      <button class="variant-btn" data-variant="business" onclick="pickVariant('business',this)">Business</button>
+      <button class="add-btn" id="addBtn" onclick="addCard()">Add Card</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab(0)">Benefits Comparison</div>
+    <div class="tab" onclick="switchTab(1)">Spending Optimizer</div>
+    <div class="tab" onclick="switchTab(2)">Value Calculator</div>
+  </div>
+  <div class="tab-content active" id="tab0">
+    <div class="legend">
+      <div class="legend-item"><div class="legend-swatch" style="background:var(--amber-bg);border:1px solid var(--amber-border)"></div> Redundant perk (non-additive across cards)</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:var(--green-bg);border:1px solid var(--green-border)"></div> Stacking perk (additive across cards)</div>
+    </div>
+    <div id="benefitsTable"></div>
+  </div>
+  <div class="tab-content" id="tab1"><div id="spendingTable"></div></div>
+  <div class="tab-content" id="tab2"><div id="valueCalc"></div></div>
+</div>
+<script>
+// ===== CARD DATABASE =====
+const DB = {
+"amex-platinum-personal": {
+  id:"amex-platinum-personal", issuer:"American Express", name:"Platinum Card", variant:"personal", annualFee:695, color:"#006FCF", ftf:false,
+  benefits:[
+    {name:"Uber Cash",value:200,frequency:"Monthly",enroll:true,desc:"$15/mo Uber Cash ($35 in Dec) for rides or Uber Eats",tip:"Stack with Amex Offers on Uber Eats. Use Dec $35 bonus for holiday delivery.",rkey:"uber-cash",additive:true},
+    {name:"Fine Hotels + Resorts Credit",value:200,frequency:"Annual",enroll:false,desc:"$200 credit at FHR & The Hotel Collection properties",tip:"Book 2+ nights at Hotel Collection for room credit + this. Combine with Amex Offers hotel deals.",rkey:"fhr-credit",additive:true},
+    {name:"Airline Fee Credit",value:200,frequency:"Annual",enroll:true,desc:"Up to $200 in incidental fees on one selected airline",tip:"Select your most-flown airline. Use for seat upgrades, checked bags, or lounge day passes.",rkey:"airline-fee-credit",additive:false},
+    {name:"CLEAR Plus Credit",value:189,frequency:"Annual",enroll:true,desc:"Statement credit for CLEAR Plus membership",tip:"Pairs perfectly with Global Entry/PreCheck. CLEAR for airport entry, PreCheck for security.",rkey:"clear-credit",additive:false},
+    {name:"Walmart+ Membership",value:155,frequency:"Annual",enroll:true,desc:"Statement credit covering Walmart+ membership",tip:"Use for free grocery delivery and Paramount+ streaming. Save on gas at Walmart/Murphy stations.",rkey:"walmart-plus",additive:false},
+    {name:"Digital Entertainment Credit",value:240,frequency:"Monthly",enroll:true,desc:"$20/mo toward Disney+, Hulu, ESPN+, NYT, Audible, Peacock, etc.",tip:"Stack Disney Bundle (Disney+/Hulu/ESPN+) to maximize. Add Audible or NYT for remaining credit.",rkey:"entertainment-credit",additive:true},
+    {name:"Saks Fifth Avenue Credit",value:100,frequency:"Semi-Annual",enroll:true,desc:"$50 in Jan-Jun + $50 in Jul-Dec at Saks",tip:"Buy gift cards at Saks to use later. Stack with Amex Offers for Saks.",rkey:"saks-credit",additive:true},
+    {name:"Global Entry / TSA PreCheck",value:100,frequency:"Every 4 Years",enroll:true,desc:"$100 credit for Global Entry or TSA PreCheck application",tip:"Always choose Global Entry — it includes PreCheck. Only need this on ONE card.",rkey:"global-entry",additive:false},
+    {name:"Equinox Credit",value:300,frequency:"Monthly",enroll:true,desc:"Up to $25/mo toward Equinox gym membership",tip:"Only valuable if you use Equinox. $300/yr toward ~$200+/mo membership.",rkey:"equinox-credit",additive:false},
+    {name:"Centurion Lounge Access",value:0,frequency:"Ongoing",enroll:false,desc:"Access to Amex Centurion Lounges worldwide + Priority Pass",tip:"Arrive early to enjoy full meals and cocktails. Guest policy requires Platinum add'l cards.",rkey:"lounge-access",additive:false},
+    {name:"Hotel Elite Status",value:0,frequency:"Ongoing",enroll:true,desc:"Complimentary Marriott Bonvoy Gold & Hilton Honors Gold",tip:"Hilton Gold gets you free breakfast. Marriott Gold gets room upgrades when available.",rkey:"hotel-elite-status",additive:false}
+  ],
+  rewards:{"air-travel":5,"hotels-prepaid":5,"hotels-direct":1,"groceries":1,"dining":1,"gas":1,"streaming":1,"transit":1,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":1,"general":1},
+  rewardUnit:"x MR", rewardNote:"5x on flights & prepaid hotels via Amex Travel"
+},
+"amex-gold-personal": {
+  id:"amex-gold-personal", issuer:"American Express", name:"Gold Card", variant:"personal", annualFee:325, color:"#B5985A", ftf:false,
+  benefits:[
+    {name:"Uber Cash",value:120,frequency:"Monthly",enroll:true,desc:"$10/mo Uber Cash for rides or Uber Eats",tip:"Use monthly — it doesn't roll over. Great for lunch delivery.",rkey:"uber-cash",additive:true},
+    {name:"Dining Credit",value:120,frequency:"Monthly",enroll:true,desc:"$10/mo at Grubhub, Cheesecake Factory, Goldbelly, Wine.com, etc.",tip:"Grubhub pickup orders avoid delivery fees. Stack with Grubhub+ free trial.",rkey:"dining-credit",additive:true},
+    {name:"Resy Dining Credit",value:100,frequency:"Annual",enroll:false,desc:"$100 credit when booking through Resy",tip:"Book high-end restaurants through Resy to offset tasting menus.",rkey:"resy-credit",additive:true},
+    {name:"Dunkin' Credit",value:84,frequency:"Monthly",enroll:true,desc:"$7/mo at Dunkin' Donuts",tip:"Great for daily coffee habit. Use mobile order for speed.",rkey:"dunkin-credit",additive:true}
+  ],
+  rewards:{"air-travel":3,"hotels-prepaid":1,"hotels-direct":1,"groceries":4,"dining":4,"gas":1,"streaming":1,"transit":1,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":1,"general":1},
+  rewardUnit:"x MR", rewardNote:"4x restaurants worldwide, 4x US supermarkets (up to $25k/yr), 3x flights"
+},
+"amex-green-personal": {
+  id:"amex-green-personal", issuer:"American Express", name:"Green Card", variant:"personal", annualFee:150, color:"#00A651", ftf:false,
+  benefits:[
+    {name:"CLEAR Plus Credit",value:189,frequency:"Annual",enroll:true,desc:"Statement credit for CLEAR Plus membership",tip:"Solid if you fly often and want to skip ID lines.",rkey:"clear-credit",additive:false},
+    {name:"LoungeBuddy Credit",value:100,frequency:"Annual",enroll:false,desc:"$100 in LoungeBuddy credits for airport lounge access",tip:"Book pay-per-visit lounges when traveling through airports without Centurion lounges.",rkey:"lounge-credit",additive:true}
+  ],
+  rewards:{"air-travel":3,"hotels-prepaid":1,"hotels-direct":1,"groceries":1,"dining":3,"gas":1,"streaming":1,"transit":3,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":1,"general":1},
+  rewardUnit:"x MR", rewardNote:"3x travel, 3x dining, 3x transit"
+},
+"amex-bcp-personal": {
+  id:"amex-bcp-personal", issuer:"American Express", name:"Blue Cash Preferred", variant:"personal", annualFee:95, color:"#006FCF", ftf:true,
+  benefits:[],
+  rewards:{"air-travel":1,"hotels-prepaid":1,"hotels-direct":1,"groceries":6,"dining":1,"gas":3,"streaming":6,"transit":3,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":0,"general":1},
+  rewardUnit:"% cash back", rewardNote:"6% US supermarkets (up to $6k/yr), 6% streaming, 3% gas, 3% transit"
+},
+"amex-bce-personal": {
+  id:"amex-bce-personal", issuer:"American Express", name:"Blue Cash Everyday", variant:"personal", annualFee:0, color:"#006FCF", ftf:true,
+  benefits:[],
+  rewards:{"air-travel":1,"hotels-prepaid":1,"hotels-direct":1,"groceries":3,"dining":1,"gas":3,"streaming":1,"transit":1,"online-shopping":3,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":0,"general":1},
+  rewardUnit:"% cash back", rewardNote:"3% US supermarkets (up to $6k/yr), 3% gas, 3% online retail"
+},
+"amex-biz-platinum": {
+  id:"amex-biz-platinum", issuer:"American Express", name:"Business Platinum", variant:"business", annualFee:695, color:"#006FCF", ftf:false,
+  benefits:[
+    {name:"Airline Fee Credit",value:200,frequency:"Annual",enroll:true,desc:"Up to $200 in incidental fees on selected airline",tip:"Select your most-flown airline for bag fees and seat upgrades.",rkey:"airline-fee-credit",additive:false},
+    {name:"Fine Hotels + Resorts Credit",value:200,frequency:"Annual",enroll:false,desc:"$200 FHR/Hotel Collection credit",tip:"Use for business travel at luxury properties. Combine with corporate rates.",rkey:"fhr-credit",additive:true},
+    {name:"CLEAR Plus Credit",value:189,frequency:"Annual",enroll:true,desc:"CLEAR Plus membership credit",tip:"Speeds up airport entry. Redundant if already on personal Platinum.",rkey:"clear-credit",additive:false},
+    {name:"Dell Credit",value:150,frequency:"Quarterly",enroll:true,desc:"$50 in Q1, Q2, Q3 at Dell Technologies",tip:"Buy office supplies, monitors, or Dell gift cards. Don't let quarters expire unused.",rkey:"dell-credit",additive:true},
+    {name:"Adobe Credit",value:120,frequency:"Annual",enroll:true,desc:"Statement credit for Adobe Creative Cloud or Acrobat",tip:"Perfect for businesses using Adobe Suite. Covers most of an annual plan.",rkey:"adobe-credit",additive:true},
+    {name:"Global Entry / TSA PreCheck",value:100,frequency:"Every 4 Years",enroll:true,desc:"$100 Global Entry/PreCheck credit",tip:"Use if personal card already has this covered — it's redundant.",rkey:"global-entry",additive:false},
+    {name:"Centurion Lounge Access",value:0,frequency:"Ongoing",enroll:false,desc:"Centurion Lounges + Priority Pass Select",tip:"Same lounges as personal Platinum. Redundant if you have both.",rkey:"lounge-access",additive:false},
+    {name:"Hotel Elite Status",value:0,frequency:"Ongoing",enroll:true,desc:"Marriott Bonvoy Gold & Hilton Honors Gold",tip:"Same status as personal Platinum. Highest status applies regardless.",rkey:"hotel-elite-status",additive:false}
+  ],
+  rewards:{"air-travel":5,"hotels-prepaid":5,"hotels-direct":1,"groceries":1,"dining":1,"gas":1,"streaming":1,"transit":1,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":1,"recurring":1.5,"subscriptions":1,"foreign":1,"general":1},
+  rewardUnit:"x MR", rewardNote:"5x flights & prepaid hotels via Amex Travel, 1.5x on $5k+ purchases"
+},
+"amex-biz-gold": {
+  id:"amex-biz-gold", issuer:"American Express", name:"Business Gold", variant:"business", annualFee:375, color:"#B5985A", ftf:false,
+  benefits:[
+    {name:"Airline Fee Credit",value:100,frequency:"Annual",enroll:true,desc:"Up to $100 in airline incidental fees",tip:"Smaller than Platinum version. Best for occasional flyers.",rkey:"airline-fee-credit",additive:false}
+  ],
+  rewards:{"air-travel":4,"hotels-prepaid":1,"hotels-direct":1,"groceries":1,"dining":4,"gas":4,"streaming":1,"transit":4,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":4,"recurring":1,"subscriptions":1,"foreign":1,"general":1},
+  rewardUnit:"x MR", rewardNote:"4x on top 2 spending categories each month (from 6 eligible)"
+},
+"amex-bbp": {
+  id:"amex-bbp", issuer:"American Express", name:"Blue Business Plus", variant:"business", annualFee:0, color:"#006FCF", ftf:false,
+  benefits:[],
+  rewards:{"air-travel":2,"hotels-prepaid":2,"hotels-direct":2,"groceries":2,"dining":2,"gas":2,"streaming":2,"transit":2,"online-shopping":2,"drugstores":2,"home-improvement":2,"entertainment":2,"office":2,"wireless":2,"recurring":2,"subscriptions":2,"foreign":2,"general":2},
+  rewardUnit:"x MR", rewardNote:"2x on everything up to $50k/yr, then 1x"
+},
+"amex-bbc": {
+  id:"amex-bbc", issuer:"American Express", name:"Blue Business Cash", variant:"business", annualFee:0, color:"#006FCF", ftf:false,
+  benefits:[],
+  rewards:{"air-travel":2,"hotels-prepaid":2,"hotels-direct":2,"groceries":2,"dining":2,"gas":2,"streaming":2,"transit":2,"online-shopping":2,"drugstores":2,"home-improvement":2,"entertainment":2,"office":2,"wireless":2,"recurring":2,"subscriptions":2,"foreign":2,"general":2},
+  rewardUnit:"% cash back", rewardNote:"2% cash back on all purchases up to $50k/yr"
+},
+"chase-sapphire-reserve": {
+  id:"chase-sapphire-reserve", issuer:"Chase", name:"Sapphire Reserve", variant:"personal", annualFee:550, color:"#003087", ftf:false,
+  benefits:[
+    {name:"Annual Travel Credit",value:300,frequency:"Annual",enroll:false,desc:"$300 automatic credit on travel purchases",tip:"Applies broadly — flights, hotels, tolls, parking, Uber, taxis all count. Easy to use fully.",rkey:"travel-credit",additive:true},
+    {name:"Global Entry / TSA PreCheck",value:100,frequency:"Every 4 Years",enroll:true,desc:"$100 credit for Global Entry or TSA PreCheck",tip:"Redundant if you have this on another card. One credit covers the full fee.",rkey:"global-entry",additive:false},
+    {name:"Priority Pass Lounge Access",value:0,frequency:"Ongoing",enroll:true,desc:"Priority Pass Select membership with unlimited visits",tip:"Great backup when Centurion Lounges aren't available. Check restaurant credits at some airports.",rkey:"lounge-access",additive:false},
+    {name:"DoorDash DashPass",value:0,frequency:"Ongoing",enroll:true,desc:"Complimentary DashPass for free delivery on DoorDash",tip:"Saves $10/mo if you use DoorDash regularly. Stack with Chase Offers.",rkey:"dashpass",additive:false},
+    {name:"Lyft Pink",value:0,frequency:"Ongoing",enroll:true,desc:"Lyft Pink membership with ride discounts",tip:"15% off rides. Combine with 10x points on Lyft.",rkey:"lyft-pink",additive:false}
+  ],
+  rewards:{"air-travel":5,"hotels-prepaid":10,"hotels-direct":3,"groceries":1,"dining":3,"gas":1,"streaming":1,"transit":1,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":3,"general":1},
+  rewardUnit:"x UR", rewardNote:"10x hotels/cars via Chase Travel, 5x flights via Chase Travel, 3x dining & travel. Points worth 1.5cpp via Chase Travel."
+},
+"chase-sapphire-preferred": {
+  id:"chase-sapphire-preferred", issuer:"Chase", name:"Sapphire Preferred", variant:"personal", annualFee:95, color:"#003087", ftf:false,
+  benefits:[
+    {name:"Hotel Credit",value:50,frequency:"Annual",enroll:false,desc:"$50 hotel credit via Chase Travel annually",tip:"Book a hotel through Chase portal on your card anniversary to trigger the credit.",rkey:"hotel-booking-credit",additive:true},
+    {name:"Anniversary Points Bonus",value:0,frequency:"Annual",enroll:false,desc:"10% points back on annual spend",tip:"Spend $10k/yr, get 1,000 UR back. Ongoing passive benefit.",rkey:"anniversary-bonus",additive:true}
+  ],
+  rewards:{"air-travel":5,"hotels-prepaid":5,"hotels-direct":2,"groceries":3,"dining":3,"gas":1,"streaming":3,"transit":1,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":2,"general":1},
+  rewardUnit:"x UR", rewardNote:"5x Chase Travel, 3x dining/groceries/streaming, 2x travel. Points worth 1.25cpp via Chase Travel."
+},
+"chase-freedom-unlimited": {
+  id:"chase-freedom-unlimited", issuer:"Chase", name:"Freedom Unlimited", variant:"personal", annualFee:0, color:"#003087", ftf:true,
+  benefits:[],
+  rewards:{"air-travel":1.5,"hotels-prepaid":5,"hotels-direct":1.5,"groceries":1.5,"dining":3,"gas":1.5,"streaming":1.5,"transit":1.5,"online-shopping":1.5,"drugstores":3,"home-improvement":1.5,"entertainment":1.5,"office":1.5,"wireless":1.5,"recurring":1.5,"subscriptions":1.5,"foreign":0,"general":1.5},
+  rewardUnit:"% / x UR", rewardNote:"5x Chase Travel, 3x dining & drugstores, 1.5% everything else. Transfer to Sapphire for higher value."
+},
+"chase-freedom-flex": {
+  id:"chase-freedom-flex", issuer:"Chase", name:"Freedom Flex", variant:"personal", annualFee:0, color:"#003087", ftf:true,
+  benefits:[],
+  rewards:{"air-travel":1,"hotels-prepaid":5,"hotels-direct":1,"groceries":1,"dining":3,"gas":1,"streaming":1,"transit":1,"online-shopping":1,"drugstores":3,"home-improvement":1,"entertainment":1,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":0,"general":1},
+  rewardUnit:"x UR", rewardNote:"5x Chase Travel, 5% rotating quarterly categories ($1500/qtr), 3x dining & drugstores, 1x else"
+},
+"chase-ink-preferred": {
+  id:"chase-ink-preferred", issuer:"Chase", name:"Ink Business Preferred", variant:"business", annualFee:95, color:"#003087", ftf:false,
+  benefits:[
+    {name:"Cell Phone Protection",value:0,frequency:"Ongoing",enroll:false,desc:"Up to $600/claim for cell phone damage/theft (pay bill with card)",tip:"Pay your phone bill with this card to activate. Covers $600 per claim, 3 claims/yr.",rkey:"cell-phone-protection",additive:false}
+  ],
+  rewards:{"air-travel":3,"hotels-prepaid":1,"hotels-direct":3,"groceries":1,"dining":1,"gas":1,"streaming":1,"transit":1,"online-shopping":3,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":3,"recurring":1,"subscriptions":1,"foreign":3,"general":1},
+  rewardUnit:"x UR", rewardNote:"3x travel, shipping, internet/cable/phone, advertising (up to $150k/yr combined). 1.25cpp via Chase Travel."
+},
+"chase-ink-cash": {
+  id:"chase-ink-cash", issuer:"Chase", name:"Ink Business Cash", variant:"business", annualFee:0, color:"#003087", ftf:true,
+  benefits:[],
+  rewards:{"air-travel":1,"hotels-prepaid":1,"hotels-direct":1,"groceries":1,"dining":2,"gas":2,"streaming":1,"transit":1,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":5,"wireless":5,"recurring":1,"subscriptions":1,"foreign":0,"general":1},
+  rewardUnit:"% / x UR", rewardNote:"5% office supplies & internet/cable/phone ($25k combined), 2% gas & dining ($25k combined)"
+},
+"cap1-venture-x": {
+  id:"cap1-venture-x", issuer:"Capital One", name:"Venture X", variant:"personal", annualFee:395, color:"#D03027", ftf:false,
+  benefits:[
+    {name:"Travel Credit",value:300,frequency:"Annual",enroll:false,desc:"$300 credit for bookings through Capital One Travel",tip:"Book flights or hotels through Capital One Travel portal. Easy to use if you travel at all.",rkey:"travel-credit",additive:true},
+    {name:"Anniversary Miles",value:100,frequency:"Annual",enroll:false,desc:"10,000 bonus miles on card anniversary ($100 value)",tip:"Free $100/yr just for holding the card. Effectively makes the card $295 AF.",rkey:"anniversary-bonus",additive:true},
+    {name:"Capital One Lounge Access",value:0,frequency:"Ongoing",enroll:false,desc:"Capital One Lounges + Priority Pass + Plaza Premium",tip:"Growing lounge network. Priority Pass as backup. Better food than most PP lounges.",rkey:"lounge-access",additive:false},
+    {name:"Hertz President's Circle",value:0,frequency:"Ongoing",enroll:true,desc:"Top-tier Hertz rental car status",tip:"Free upgrades and skip-the-counter service at Hertz locations.",rkey:"rental-status",additive:false},
+    {name:"Global Entry / TSA PreCheck",value:100,frequency:"Every 4 Years",enroll:true,desc:"$100 Global Entry or TSA PreCheck credit",tip:"Standard GE/PreCheck credit. Redundant with other premium cards.",rkey:"global-entry",additive:false}
+  ],
+  rewards:{"air-travel":5,"hotels-prepaid":10,"hotels-direct":2,"groceries":2,"dining":2,"gas":2,"streaming":2,"transit":2,"online-shopping":2,"drugstores":2,"home-improvement":2,"entertainment":2,"office":2,"wireless":2,"recurring":2,"subscriptions":2,"foreign":2,"general":2},
+  rewardUnit:"x miles", rewardNote:"10x hotels/cars, 5x flights via Cap One Travel, 2x everything else"
+},
+"cap1-venture": {
+  id:"cap1-venture", issuer:"Capital One", name:"Venture", variant:"personal", annualFee:95, color:"#D03027", ftf:false,
+  benefits:[
+    {name:"Global Entry / TSA PreCheck",value:100,frequency:"Every 4 Years",enroll:true,desc:"$100 Global Entry or TSA PreCheck credit",tip:"Standard benefit. Use Global Entry for max value.",rkey:"global-entry",additive:false}
+  ],
+  rewards:{"air-travel":2,"hotels-prepaid":5,"hotels-direct":2,"groceries":2,"dining":2,"gas":2,"streaming":2,"transit":2,"online-shopping":2,"drugstores":2,"home-improvement":2,"entertainment":2,"office":2,"wireless":2,"recurring":2,"subscriptions":2,"foreign":2,"general":2},
+  rewardUnit:"x miles", rewardNote:"5x hotels via Cap One Travel, 2x everything else"
+},
+"cap1-savorone": {
+  id:"cap1-savorone", issuer:"Capital One", name:"SavorOne", variant:"personal", annualFee:0, color:"#D03027", ftf:false,
+  benefits:[],
+  rewards:{"air-travel":1,"hotels-prepaid":5,"hotels-direct":1,"groceries":3,"dining":3,"gas":1,"streaming":3,"transit":1,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":3,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":1,"general":1},
+  rewardUnit:"% cash back", rewardNote:"3% dining, entertainment, streaming, groceries. 5% hotels/cars via Cap One Travel."
+},
+"cap1-quicksilver": {
+  id:"cap1-quicksilver", issuer:"Capital One", name:"Quicksilver", variant:"personal", annualFee:0, color:"#D03027", ftf:false,
+  benefits:[],
+  rewards:{"air-travel":1.5,"hotels-prepaid":1.5,"hotels-direct":1.5,"groceries":1.5,"dining":1.5,"gas":1.5,"streaming":1.5,"transit":1.5,"online-shopping":1.5,"drugstores":1.5,"home-improvement":1.5,"entertainment":1.5,"office":1.5,"wireless":1.5,"recurring":1.5,"subscriptions":1.5,"foreign":1.5,"general":1.5},
+  rewardUnit:"% cash back", rewardNote:"1.5% cash back on everything. No FTF."
+},
+"citi-premier": {
+  id:"citi-premier", issuer:"Citi", name:"Premier (Stingray)", variant:"personal", annualFee:95, color:"#003B70", ftf:false,
+  benefits:[
+    {name:"Hotel Savings Benefit",value:100,frequency:"Annual",enroll:false,desc:"$100 off a $500+ hotel stay through thankyou.com",tip:"Book a longer hotel stay through Citi's portal to trigger. Plan around a trip.",rkey:"hotel-booking-credit",additive:true}
+  ],
+  rewards:{"air-travel":3,"hotels-prepaid":3,"hotels-direct":3,"groceries":3,"dining":3,"gas":3,"streaming":1,"transit":1,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":3,"general":1},
+  rewardUnit:"x TYP", rewardNote:"3x air, hotels, restaurants, supermarkets, gas. Points transfer to airlines."
+},
+"citi-double-cash": {
+  id:"citi-double-cash", issuer:"Citi", name:"Double Cash", variant:"personal", annualFee:0, color:"#003B70", ftf:false,
+  benefits:[],
+  rewards:{"air-travel":2,"hotels-prepaid":2,"hotels-direct":2,"groceries":2,"dining":2,"gas":2,"streaming":2,"transit":2,"online-shopping":2,"drugstores":2,"home-improvement":2,"entertainment":2,"office":2,"wireless":2,"recurring":2,"subscriptions":2,"foreign":2,"general":2},
+  rewardUnit:"% / x TYP", rewardNote:"2% on everything (1% purchase + 1% payment). Convert to TYP with Premier."
+},
+"citi-custom-cash": {
+  id:"citi-custom-cash", issuer:"Citi", name:"Custom Cash", variant:"personal", annualFee:0, color:"#003B70", ftf:false,
+  benefits:[],
+  rewards:{"air-travel":1,"hotels-prepaid":1,"hotels-direct":1,"groceries":5,"dining":5,"gas":5,"streaming":5,"transit":5,"online-shopping":1,"drugstores":5,"home-improvement":5,"entertainment":5,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":1,"general":1},
+  rewardUnit:"% / x TYP", rewardNote:"5% on top spend category each cycle ($500 cap). Auto-detects your highest. 1% else."
+},
+"usbank-altitude-reserve": {
+  id:"usbank-altitude-reserve", issuer:"US Bank", name:"Altitude Reserve", variant:"personal", annualFee:400, color:"#002B5C", ftf:false,
+  benefits:[
+    {name:"Travel & Dining Credit",value:325,frequency:"Annual",enroll:false,desc:"$325 annual credit for travel and dining purchases",tip:"Very easy to use — any travel or dining purchase auto-applies. Effective AF is $75.",rkey:"travel-credit",additive:true},
+    {name:"Priority Pass Lounge",value:0,frequency:"Ongoing",enroll:true,desc:"Priority Pass Select membership",tip:"Good lounge access. Pair with mobile wallet 3x for maximum rewards.",rkey:"lounge-access",additive:false},
+    {name:"Global Entry / TSA PreCheck",value:100,frequency:"Every 4 Years",enroll:true,desc:"$100 Global Entry or TSA PreCheck credit",tip:"Standard GE credit. Redundant with other premium cards.",rkey:"global-entry",additive:false}
+  ],
+  rewards:{"air-travel":3,"hotels-prepaid":5,"hotels-direct":3,"groceries":3,"dining":3,"gas":3,"streaming":3,"transit":3,"online-shopping":3,"drugstores":3,"home-improvement":3,"entertainment":3,"office":3,"wireless":3,"recurring":3,"subscriptions":3,"foreign":3,"general":1},
+  rewardUnit:"x pts", rewardNote:"3x travel & mobile wallet purchases (Apple/Google/Samsung Pay). 1.5cpp via Real-Time Rewards."
+},
+"wf-autograph": {
+  id:"wf-autograph", issuer:"Wells Fargo", name:"Autograph", variant:"personal", annualFee:0, color:"#D71E28", ftf:false,
+  benefits:[
+    {name:"Cell Phone Protection",value:0,frequency:"Ongoing",enroll:false,desc:"Up to $600/claim for phone damage/theft when you pay bill with card",tip:"Pay wireless bill with this card. $25 deductible, 2 claims/yr.",rkey:"cell-phone-protection",additive:false}
+  ],
+  rewards:{"air-travel":3,"hotels-prepaid":3,"hotels-direct":3,"groceries":1,"dining":3,"gas":3,"streaming":3,"transit":3,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":3,"recurring":1,"subscriptions":1,"foreign":3,"general":1},
+  rewardUnit:"x pts", rewardNote:"3x restaurants, travel, gas, transit, streaming, phone plans. No annual fee!"
+},
+"wf-autograph-journey": {
+  id:"wf-autograph-journey", issuer:"Wells Fargo", name:"Autograph Journey", variant:"personal", annualFee:95, color:"#D71E28", ftf:false,
+  benefits:[
+    {name:"Airline Credit",value:50,frequency:"Annual",enroll:false,desc:"$50 airline credit for incidental fees",tip:"Use on checked bags or seat upgrades on your preferred airline.",rkey:"airline-fee-credit",additive:false},
+    {name:"Cell Phone Protection",value:0,frequency:"Ongoing",enroll:false,desc:"Up to $800/claim for phone damage/theft",tip:"Higher coverage than Autograph. Pay wireless bill with this card.",rkey:"cell-phone-protection",additive:false}
+  ],
+  rewards:{"air-travel":4,"hotels-prepaid":5,"hotels-direct":5,"groceries":1,"dining":3,"gas":1,"streaming":1,"transit":3,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":4,"general":1},
+  rewardUnit:"x pts", rewardNote:"5x hotels, 4x airlines, 3x dining & other travel"
+},
+"wf-active-cash": {
+  id:"wf-active-cash", issuer:"Wells Fargo", name:"Active Cash", variant:"personal", annualFee:0, color:"#D71E28", ftf:false,
+  benefits:[
+    {name:"Cell Phone Protection",value:0,frequency:"Ongoing",enroll:false,desc:"Up to $600/claim for phone damage/theft",tip:"Same phone protection as Autograph. Good backup flat-rate card.",rkey:"cell-phone-protection",additive:false}
+  ],
+  rewards:{"air-travel":2,"hotels-prepaid":2,"hotels-direct":2,"groceries":2,"dining":2,"gas":2,"streaming":2,"transit":2,"online-shopping":2,"drugstores":2,"home-improvement":2,"entertainment":2,"office":2,"wireless":2,"recurring":2,"subscriptions":2,"foreign":2,"general":2},
+  rewardUnit:"% cash back", rewardNote:"2% cash back on everything. No annual fee."
+},
+"discover-it": {
+  id:"discover-it", issuer:"Discover", name:"it Cash Back", variant:"personal", annualFee:0, color:"#FF6600", ftf:false,
+  benefits:[
+    {name:"Cashback Match",value:0,frequency:"One-Time",enroll:false,desc:"All cash back earned in first year automatically doubled",tip:"Maximize spending in 5% categories during year 1. Effectively 10% on rotating categories.",rkey:"cashback-match",additive:false}
+  ],
+  rewards:{"air-travel":1,"hotels-prepaid":1,"hotels-direct":1,"groceries":1,"dining":1,"gas":1,"streaming":1,"transit":1,"online-shopping":1,"drugstores":1,"home-improvement":1,"entertainment":1,"office":1,"wireless":1,"recurring":1,"subscriptions":1,"foreign":1,"general":1},
+  rewardUnit:"% cash back", rewardNote:"5% rotating quarterly categories ($1500/qtr, activate). 1% else. Cashback Match doubles year 1."
+},
+"boa-unlimited-cash": {
+  id:"boa-unlimited-cash", issuer:"Bank of America", name:"Unlimited Cash Rewards", variant:"personal", annualFee:0, color:"#012169", ftf:true,
+  benefits:[],
+  rewards:{"air-travel":1.5,"hotels-prepaid":1.5,"hotels-direct":1.5,"groceries":1.5,"dining":1.5,"gas":1.5,"streaming":1.5,"transit":1.5,"online-shopping":1.5,"drugstores":1.5,"home-improvement":1.5,"entertainment":1.5,"office":1.5,"wireless":1.5,"recurring":1.5,"subscriptions":1.5,"foreign":0,"general":1.5},
+  rewardUnit:"% cash back", rewardNote:"1.5% everything. Boostable to 2.625% with Preferred Rewards Platinum Honors."
+},
+"boa-premium-rewards": {
+  id:"boa-premium-rewards", issuer:"Bank of America", name:"Premium Rewards", variant:"personal", annualFee:95, color:"#012169", ftf:false,
+  benefits:[
+    {name:"Airline Incidental Credit",value:100,frequency:"Annual",enroll:true,desc:"$100 credit for airline incidental fees",tip:"Use for checked bags, seat upgrades, or in-flight purchases.",rkey:"airline-fee-credit",additive:false},
+    {name:"Global Entry / TSA PreCheck",value:100,frequency:"Every 4 Years",enroll:true,desc:"$100 Global Entry or TSA PreCheck credit",tip:"Standard GE credit. Redundant with other premium cards.",rkey:"global-entry",additive:false}
+  ],
+  rewards:{"air-travel":2,"hotels-prepaid":2,"hotels-direct":2,"groceries":1.5,"dining":2,"gas":1.5,"streaming":1.5,"transit":2,"online-shopping":1.5,"drugstores":1.5,"home-improvement":1.5,"entertainment":1.5,"office":1.5,"wireless":1.5,"recurring":1.5,"subscriptions":1.5,"foreign":2,"general":1.5},
+  rewardUnit:"x / %", rewardNote:"2x travel & dining, 1.5x everything else. Boostable with Preferred Rewards."
+}
+};
+// ===== SPENDING CATEGORIES =====
+const CATEGORIES = [
+  {key:"air-travel",label:"Air Travel"},
+  {key:"hotels-prepaid",label:"Hotels (Prepaid/Portal)"},
+  {key:"hotels-direct",label:"Hotels (Booked Direct)"},
+  {key:"groceries",label:"Groceries"},
+  {key:"dining",label:"Dining Out"},
+  {key:"gas",label:"Gas / EV Charging"},
+  {key:"streaming",label:"Streaming Services"},
+  {key:"transit",label:"Transit / Rideshare"},
+  {key:"online-shopping",label:"Online Shopping"},
+  {key:"drugstores",label:"Drugstores / Pharmacies"},
+  {key:"home-improvement",label:"Home Improvement"},
+  {key:"entertainment",label:"Entertainment"},
+  {key:"office",label:"Office Supplies"},
+  {key:"wireless",label:"Wireless / Phone Bills"},
+  {key:"recurring",label:"Recurring Bills"},
+  {key:"subscriptions",label:"Subscriptions"},
+  {key:"foreign",label:"Foreign Transactions"},
+  {key:"general",label:"General / Everything Else"}
+];
+
+// ===== APP STATE =====
+let selectedCards = [];
+let pendingCard = null;
+let pendingVariant = "personal";
+let collapsedCards = {};
+
+// ===== SEARCH & CARD SELECTION =====
+const searchInput = document.getElementById("searchInput");
+const dropdown = document.getElementById("dropdown");
+const variantPicker = document.getElementById("variantPicker");
+const chipsEl = document.getElementById("chips");
+const addBtn = document.getElementById("addBtn");
+
+function getCardList() {
+  const cards = Object.values(DB);
+  const groups = {};
+  cards.forEach(c => {
+    const key = c.issuer + " " + c.name;
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(c);
+  });
+  return Object.entries(groups).map(([key, variants]) => ({
+    label: key,
+    variants: variants,
+    hasPersonal: variants.some(v => v.variant === "personal"),
+    hasBusiness: variants.some(v => v.variant === "business"),
+    hasBoth: variants.some(v => v.variant === "personal") && variants.some(v => v.variant === "business"),
+    annualFee: variants[0].annualFee
+  }));
+}
+
+searchInput.addEventListener("input", function() {
+  const q = this.value.toLowerCase().trim();
+  if (q.length < 1) { dropdown.classList.remove("show"); return; }
+  const cards = getCardList().filter(c =>
+    c.label.toLowerCase().includes(q) ||
+    c.variants[0].rewardNote.toLowerCase().includes(q)
+  );
+  if (cards.length === 0) { dropdown.innerHTML = '<div class="dropdown-item">No matches</div>'; dropdown.classList.add("show"); return; }
+  dropdown.innerHTML = cards.slice(0, 10).map(c =>
+    `<div class="dropdown-item" onclick="selectCard('${c.label}')">
+      <span>${c.label}${c.hasBoth ? ' (P/B)' : c.hasBusiness ? ' (Biz)' : ''}</span>
+      <span class="af">${c.annualFee > 0 ? '$' + c.annualFee + '/yr' : '$0 AF'}</span>
+    </div>`
+  ).join("");
+  dropdown.classList.add("show");
+});
+
+searchInput.addEventListener("focus", () => { if (searchInput.value.length > 0) searchInput.dispatchEvent(new Event("input")); });
+document.addEventListener("click", e => { if (!e.target.closest(".search-wrap")) dropdown.classList.remove("show"); });
+
+function selectCard(label) {
+  dropdown.classList.remove("show");
+  searchInput.value = label;
+  const group = getCardList().find(c => c.label === label);
+  if (!group) return;
+  pendingCard = group;
+  if (group.hasBoth) {
+    variantPicker.classList.add("show");
+    pendingVariant = "personal";
+    variantPicker.querySelectorAll(".variant-btn").forEach(b => b.classList.toggle("active", b.dataset.variant === "personal"));
+  } else {
+    pendingVariant = group.hasBusiness ? "business" : "personal";
+    variantPicker.classList.add("show");
+    variantPicker.querySelectorAll(".variant-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.variant === pendingVariant);
+      if (group.hasBoth) { b.style.display = ""; } else {
+        b.style.display = b.dataset.variant === pendingVariant ? "" : "none";
+      }
+    });
+  }
+}
+
+function pickVariant(v, btn) {
+  pendingVariant = v;
+  variantPicker.querySelectorAll(".variant-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+
+function addCard() {
+  if (!pendingCard) return;
+  const card = pendingCard.variants.find(v => v.variant === pendingVariant) || pendingCard.variants[0];
+  if (selectedCards.find(c => c.id === card.id)) return;
+  if (selectedCards.length >= 6) { alert("Maximum 6 cards for comparison."); return; }
+  selectedCards.push(card);
+  pendingCard = null;
+  searchInput.value = "";
+  variantPicker.classList.remove("show");
+  variantPicker.querySelectorAll(".variant-btn").forEach(b => b.style.display = "");
+  renderAll();
+}
+
+function removeCard(id) {
+  selectedCards = selectedCards.filter(c => c.id !== id);
+  delete collapsedCards[id];
+  renderAll();
+}
+
+function renderChips() {
+  chipsEl.innerHTML = selectedCards.map(c =>
+    `<div class="chip" style="background:${c.color}">
+      ${c.issuer} ${c.name}${c.variant === "business" ? " (Biz)" : ""}
+      <span class="remove" onclick="removeCard('${c.id}')">&times;</span>
+    </div>`
+  ).join("");
+}
+// ===== BENEFITS TABLE (Tab 1) =====
+function getRedundancyMap() {
+  const map = {};
+  selectedCards.forEach(card => {
+    card.benefits.forEach(b => {
+      if (!b.rkey) return;
+      if (!map[b.rkey]) map[b.rkey] = [];
+      map[b.rkey].push({ cardId: card.id, benefit: b });
+    });
+  });
+  return map;
+}
+
+function renderBenefits() {
+  const el = document.getElementById("benefitsTable");
+  if (selectedCards.length === 0) {
+    el.innerHTML = '<div class="empty-state"><h2>No cards selected</h2><p>Search and add cards above to compare benefits</p></div>';
+    return;
+  }
+  const rmap = getRedundancyMap();
+  let html = '<div class="table-wrap"><table><thead><tr><th>Card</th><th>Benefit</th><th>Annual Value</th><th>Frequency</th><th>Enroll?</th><th>Description</th><th>Maximize This Perk</th></tr></thead><tbody>';
+
+  selectedCards.forEach(card => {
+    const isCollapsed = collapsedCards[card.id];
+    const totalValue = card.benefits.reduce((s, b) => s + b.value, 0);
+    html += `<tr class="card-header-row" onclick="toggleCollapse('${card.id}')">
+      <td colspan="7" style="color:${card.color}">
+        ${isCollapsed ? '&#9654;' : '&#9660;'} ${card.issuer} ${card.name}${card.variant === 'business' ? ' (Business)' : ''} &mdash; $${card.annualFee}/yr AF | $${totalValue} in credits
+      </td></tr>`;
+    if (!isCollapsed) {
+      if (card.benefits.length === 0) {
+        html += `<tr><td></td><td colspan="6" style="color:var(--text-muted);font-style:italic">No statement credits or special benefits — rewards only</td></tr>`;
+      }
+      card.benefits.forEach(b => {
+        let rowClass = "";
+        let indicator = "";
+        if (b.rkey && rmap[b.rkey] && rmap[b.rkey].length > 1) {
+          if (b.additive) {
+            rowClass = "green";
+            indicator = " &#x2795;"; // plus sign
+          } else {
+            rowClass = "amber";
+            indicator = " &#x26A0;"; // warning sign
+          }
+        }
+        const valDisplay = b.value > 0 ? "$" + b.value : "—";
+        html += `<tr class="${rowClass}">
+          <td></td>
+          <td>${b.name}${indicator}</td>
+          <td>${valDisplay}</td>
+          <td>${b.frequency}</td>
+          <td>${b.enroll ? '<span class="enroll-yes">Yes</span>' : '<span class="enroll-no">No</span>'}</td>
+          <td>${b.desc}</td>
+          <td class="maximize-tip">${b.tip}</td>
+        </tr>`;
+      });
+    }
+  });
+  html += '</tbody></table></div>';
+  el.innerHTML = html;
+}
+
+function toggleCollapse(cardId) {
+  collapsedCards[cardId] = !collapsedCards[cardId];
+  renderBenefits();
+}
+
+// ===== SPENDING TABLE (Tab 2) =====
+function renderSpending() {
+  const el = document.getElementById("spendingTable");
+  if (selectedCards.length === 0) {
+    el.innerHTML = '<div class="empty-state"><h2>No cards selected</h2><p>Add cards to see spending category recommendations</p></div>';
+    return;
+  }
+  let html = '<div class="table-wrap"><table><thead><tr><th>Category</th><th>Best Card</th><th>Rate</th><th>Runner-Up</th><th>Rate</th><th>Notes</th></tr></thead><tbody>';
+  const winCount = {};
+  selectedCards.forEach(c => winCount[c.id] = 0);
+
+  CATEGORIES.forEach(cat => {
+    const sorted = [...selectedCards].sort((a, b) => {
+      const ra = a.rewards[cat.key] || 0;
+      const rb = b.rewards[cat.key] || 0;
+      return rb - ra;
+    });
+    const best = sorted[0];
+    const runner = sorted.length > 1 ? sorted[1] : null;
+    const bestRate = best.rewards[cat.key] || 0;
+    const runnerRate = runner ? (runner.rewards[cat.key] || 0) : 0;
+
+    if (bestRate > 0) winCount[best.id]++;
+
+    let note = "";
+    if (cat.key === "foreign") {
+      const ftfCards = selectedCards.filter(c => c.ftf);
+      const noFtfCards = selectedCards.filter(c => !c.ftf);
+      if (ftfCards.length > 0 && noFtfCards.length > 0) {
+        note = '<span class="ftf-yes">Avoid:</span> ' + ftfCards.map(c => c.name).join(", ") + " (has FTF)";
+      } else if (ftfCards.length > 0) {
+        note = '<span class="ftf-yes">All selected cards have FTF</span>';
+      } else {
+        note = '<span class="ftf-free">All cards: 0% FTF</span>';
+      }
+    }
+    if (cat.key === "groceries" && best.id.includes("bcp")) note += " Up to $6k/yr at 6%";
+    if (cat.key === "groceries" && best.id.includes("gold")) note += " Up to $25k/yr at 4x";
+
+    html += `<tr>
+      <td><strong>${cat.label}</strong></td>
+      <td><span class="best-badge" style="background:${best.color}">${best.name}</span></td>
+      <td><strong>${bestRate}${best.rewardUnit.includes("%") ? "%" : "x"}</strong></td>
+      <td>${runner && runnerRate > 0 ? '<span class="runner-badge">' + runner.name + '</span>' : '—'}</td>
+      <td>${runner && runnerRate > 0 ? runnerRate + (runner.rewardUnit.includes("%") ? "%" : "x") : ''}</td>
+      <td style="font-size:0.8rem">${note}</td>
+    </tr>`;
+  });
+  html += '</tbody></table></div>';
+
+  // Summary: which card wins most
+  const sortedWins = Object.entries(winCount).sort((a, b) => b[1] - a[1]);
+  if (sortedWins.length > 0) {
+    const topCard = DB[sortedWins[0][0]];
+    html += `<div class="summary-card"><h3>Wallet MVP</h3>
+      <p class="summary-item"><strong style="color:${topCard.color}">${topCard.issuer} ${topCard.name}</strong> wins ${sortedWins[0][1]} of ${CATEGORIES.length} spending categories.</p>`;
+    if (sortedWins.length > 1) {
+      const second = DB[sortedWins[1][0]];
+      html += `<p class="summary-item">Runner-up: <strong>${second.issuer} ${second.name}</strong> (${sortedWins[1][1]} categories)</p>`;
+    }
+    html += '</div>';
+  }
+  el.innerHTML = html;
+}
+
+// ===== VALUE CALCULATOR (Tab 3) =====
+function renderValue() {
+  const el = document.getElementById("valueCalc");
+  if (selectedCards.length === 0) {
+    el.innerHTML = '<div class="empty-state"><h2>No cards selected</h2><p>Add cards to see annual value calculations</p></div>';
+    return;
+  }
+  const data = selectedCards.map(c => {
+    const totalCredits = c.benefits.reduce((s, b) => s + b.value, 0);
+    const net = totalCredits - c.annualFee;
+    return { card: c, credits: totalCredits, fee: c.annualFee, net };
+  }).sort((a, b) => b.net - a.net);
+
+  const maxVal = Math.max(...data.map(d => Math.max(d.credits, d.fee, Math.abs(d.net))), 1);
+
+  let html = '<div class="value-section"><h3 style="margin-bottom:16px">Annual Credits vs. Annual Fee</h3>';
+  data.forEach(d => {
+    const creditW = Math.max((d.credits / maxVal) * 100, 5);
+    const feeW = Math.max((d.fee / maxVal) * 100, 5);
+    const netW = Math.max((Math.abs(d.net) / maxVal) * 100, 5);
+    const netClass = d.net >= 0 ? "bar-net-pos" : "bar-net-neg";
+    const netLabel = d.net >= 0 ? "+$" + d.net : "-$" + Math.abs(d.net);
+
+    html += `<div style="margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border)">
+      <div style="font-weight:700;margin-bottom:8px;color:${d.card.color}">${d.card.issuer} ${d.card.name}${d.card.variant === 'business' ? ' (Biz)' : ''}</div>
+      <div class="bar-row"><div class="bar-label">Credits</div><div class="bar-container"><div class="bar bar-credits" style="width:${creditW}%">$${d.credits}</div></div></div>
+      <div class="bar-row"><div class="bar-label">Annual Fee</div><div class="bar-container"><div class="bar bar-fee" style="width:${feeW}%">$${d.fee}</div></div></div>
+      <div class="bar-row"><div class="bar-label">Net Value</div><div class="bar-container"><div class="bar ${netClass}" style="width:${netW}%">${netLabel}</div></div></div>
+    </div>`;
+  });
+
+  // Redundancy savings note
+  const rmap = getRedundancyMap();
+  const redundant = Object.entries(rmap).filter(([k, v]) => v.length > 1 && !v[0].benefit.additive);
+  if (redundant.length > 0) {
+    html += '<div style="margin-top:12px;padding:12px;background:var(--amber-bg);border-radius:8px;font-size:0.85rem;color:var(--amber-text)"><strong>Potential savings:</strong> You have ' + redundant.length + ' redundant (non-stacking) benefit(s) across cards: ';
+    html += redundant.map(([k, v]) => v[0].benefit.name).join(", ");
+    html += '. Consider whether you need all cards providing these.</div>';
+  }
+
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+// ===== TABS =====
+function switchTab(idx) {
+  document.querySelectorAll(".tab").forEach((t, i) => t.classList.toggle("active", i === idx));
+  document.querySelectorAll(".tab-content").forEach((t, i) => t.classList.toggle("active", i === idx));
+}
+
+// ===== THEME =====
+function toggleTheme() {
+  const curr = document.documentElement.getAttribute("data-theme");
+  const next = curr === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  document.querySelector(".theme-toggle").textContent = next === "dark" ? "Light Mode" : "Dark Mode";
+}
+
+// ===== RENDER ALL =====
+function renderAll() {
+  renderChips();
+  renderBenefits();
+  renderSpending();
+  renderValue();
+}
+
+// Initial render
+renderAll();
+</script>
+</body>
+</html>
