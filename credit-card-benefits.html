@@ -32,6 +32,7 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 header h1 { font-size: 1.5rem; font-weight: 700; }
 header p { color: var(--text-muted); font-size: 0.85rem; }
 .theme-toggle { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer; color: var(--text); font-size: 0.85rem; }
+.data-notice { background: var(--amber-bg); color: var(--amber-text); border: 1px solid var(--amber-border); border-radius: 8px; padding: 10px 14px; margin-bottom: 20px; font-size: 0.85rem; }
 .card-selector { background: var(--surface); border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: var(--shadow); }
 .search-wrap { position: relative; max-width: 500px; }
 .search-wrap input { width: 100%; padding: 10px 14px; border: 1px solid var(--input-border); border-radius: 8px; font-size: 0.95rem; background: var(--input-bg); color: var(--text); }
@@ -111,14 +112,15 @@ tr.green td { color: var(--green-text); }
     <div><h1>Credit Card Benefits Analyzer</h1><p>Compare benefits, find redundancies, optimize your wallet</p></div>
     <button class="theme-toggle" onclick="toggleTheme()">Dark Mode</button>
   </header>
+  <p class="data-notice"><strong>Check fees and credits before you rely on them.</strong> These card terms were not checked against the issuers, and some are out of date. Known examples: the Amex Platinum fee is now $895 (shown here as $695) and the Chase Sapphire Reserve fee is now $795 (shown here as $550). Their credits and earning rates changed too.</p>
   <div class="card-selector">
     <div class="search-wrap">
       <input type="text" id="searchInput" placeholder="Search cards (e.g. AMEX Platinum, Chase Sapphire)..." autocomplete="off">
       <div class="dropdown" id="dropdown"></div>
     </div>
     <div class="variant-picker" id="variantPicker">
-      <label>Type:</label>
-      <button class="variant-btn active" data-variant="personal" onclick="pickVariant('personal',this)">Personal</button>
+      <label>Personal or business?</label>
+      <button class="variant-btn" data-variant="personal" onclick="pickVariant('personal',this)">Personal</button>
       <button class="variant-btn" data-variant="business" onclick="pickVariant('business',this)">Business</button>
       <button class="add-btn" id="addBtn" onclick="addCard()">Add Card</button>
     </div>
@@ -420,11 +422,31 @@ const variantPicker = document.getElementById("variantPicker");
 const chipsEl = document.getElementById("chips");
 const addBtn = document.getElementById("addBtn");
 
+// Cards sold in both a personal and a business version share one search result, so the app can ask which one.
+const FAMILIES = {
+  "amex-platinum-personal": "Platinum", "amex-biz-platinum": "Platinum",
+  "amex-gold-personal": "Gold", "amex-biz-gold": "Gold"
+};
+// Everyday names people type that are not in the official card name.
+const ISSUER_ALIASES = { "American Express": "amex", "Capital One": "cap1 capone", "Bank of America": "boa bofa", "Wells Fargo": "wf", "US Bank": "usbank" };
+const CARD_ALIASES = {
+  "chase-sapphire-reserve": "csr", "chase-sapphire-preferred": "csp", "chase-freedom-unlimited": "cfu", "chase-freedom-flex": "cff",
+  "chase-ink-preferred": "cip", "chase-ink-cash": "cic", "amex-bcp-personal": "bcp", "amex-bce-personal": "bce", "amex-bbp": "bbp",
+  "cap1-savorone": "savor one", "citi-premier": "strata"
+};
+function searchText(group) {
+  return [group.label, ...group.variants.flatMap(v => [v.name, v.variant, ISSUER_ALIASES[v.issuer] || "", CARD_ALIASES[v.id] || ""])].join(" ").toLowerCase();
+}
+function feeLabel(variants) {
+  const fees = [...new Set(variants.map(v => v.annualFee))].sort((a, b) => a - b);
+  return fees.length === 1 && fees[0] === 0 ? "$0 AF" : fees.map(f => "$" + f).join(" / ") + "/yr";
+}
+
 function getCardList() {
   const cards = Object.values(DB);
   const groups = {};
   cards.forEach(c => {
-    const key = c.issuer + " " + c.name;
+    const key = c.issuer + " " + (FAMILIES[c.id] || c.name);
     if (!groups[key]) groups[key] = [];
     groups[key].push(c);
   });
@@ -433,23 +455,20 @@ function getCardList() {
     variants: variants,
     hasPersonal: variants.some(v => v.variant === "personal"),
     hasBusiness: variants.some(v => v.variant === "business"),
-    hasBoth: variants.some(v => v.variant === "personal") && variants.some(v => v.variant === "business"),
-    annualFee: variants[0].annualFee
+    hasBoth: variants.some(v => v.variant === "personal") && variants.some(v => v.variant === "business")
   }));
 }
 
 searchInput.addEventListener("input", function() {
   const q = this.value.toLowerCase().trim();
   if (q.length < 1) { dropdown.classList.remove("show"); return; }
-  const cards = getCardList().filter(c =>
-    c.label.toLowerCase().includes(q) ||
-    c.variants[0].rewardNote.toLowerCase().includes(q)
-  );
+  const words = q.split(/\s+/);
+  const cards = getCardList().filter(c => { const text = searchText(c); return words.every(w => text.includes(w)); });
   if (cards.length === 0) { dropdown.innerHTML = '<div class="dropdown-item">No matches</div>'; dropdown.classList.add("show"); return; }
-  dropdown.innerHTML = cards.slice(0, 10).map(c =>
+  dropdown.innerHTML = cards.map(c =>
     `<div class="dropdown-item" onclick="selectCard('${c.label}')">
-      <span>${c.label}${c.hasBoth ? ' (P/B)' : c.hasBusiness ? ' (Biz)' : ''}</span>
-      <span class="af">${c.annualFee > 0 ? '$' + c.annualFee + '/yr' : '$0 AF'}</span>
+      <span>${c.label}${c.hasBoth ? ' (Personal or Business)' : c.hasBusiness ? ' (Business)' : ''}</span>
+      <span class="af">${feeLabel(c.variants)}</span>
     </div>`
   ).join("");
   dropdown.classList.add("show");
@@ -464,30 +483,25 @@ function selectCard(label) {
   const group = getCardList().find(c => c.label === label);
   if (!group) return;
   pendingCard = group;
-  if (group.hasBoth) {
-    variantPicker.classList.add("show");
-    pendingVariant = "personal";
-    variantPicker.querySelectorAll(".variant-btn").forEach(b => b.classList.toggle("active", b.dataset.variant === "personal"));
-  } else {
-    pendingVariant = group.hasBusiness ? "business" : "personal";
-    variantPicker.classList.add("show");
-    variantPicker.querySelectorAll(".variant-btn").forEach(b => {
-      b.classList.toggle("active", b.dataset.variant === pendingVariant);
-      if (group.hasBoth) { b.style.display = ""; } else {
-        b.style.display = b.dataset.variant === pendingVariant ? "" : "none";
-      }
-    });
-  }
+  // Two versions: the user must choose. One version: show it, already chosen.
+  pendingVariant = group.hasBoth ? null : group.hasBusiness ? "business" : "personal";
+  variantPicker.classList.add("show");
+  variantPicker.querySelectorAll(".variant-btn").forEach(b => {
+    b.style.display = group.hasBoth || b.dataset.variant === pendingVariant ? "" : "none";
+    b.classList.toggle("active", b.dataset.variant === pendingVariant);
+  });
+  addBtn.disabled = !pendingVariant;
 }
 
 function pickVariant(v, btn) {
   pendingVariant = v;
   variantPicker.querySelectorAll(".variant-btn").forEach(b => b.classList.remove("active"));
   btn.classList.add("active");
+  addBtn.disabled = false;
 }
 
 function addCard() {
-  if (!pendingCard) return;
+  if (!pendingCard || !pendingVariant) return;
   const card = pendingCard.variants.find(v => v.variant === pendingVariant) || pendingCard.variants[0];
   if (selectedCards.find(c => c.id === card.id)) return;
   if (selectedCards.length >= 6) { alert("Maximum 6 cards for comparison."); return; }
@@ -513,6 +527,9 @@ function renderChips() {
     </div>`
   ).join("");
 }
+// A credit paid once every 4 years is worth a quarter of its amount per year.
+function yearlyValue(b) { return b.frequency === "Every 4 Years" ? Math.round(b.value / 4) : b.value; }
+
 // ===== BENEFITS TABLE (Tab 1) =====
 function getRedundancyMap() {
   const map = {};
@@ -537,7 +554,7 @@ function renderBenefits() {
 
   selectedCards.forEach(card => {
     const isCollapsed = collapsedCards[card.id];
-    const totalValue = card.benefits.reduce((s, b) => s + b.value, 0);
+    const totalValue = card.benefits.reduce((s, b) => s + yearlyValue(b), 0);
     html += `<tr class="card-header-row" onclick="toggleCollapse('${card.id}')">
       <td colspan="7" style="color:${card.color}">
         ${isCollapsed ? '&#9654;' : '&#9660;'} ${card.issuer} ${card.name}${card.variant === 'business' ? ' (Business)' : ''} &mdash; $${card.annualFee}/yr AF | $${totalValue} in credits
@@ -558,7 +575,7 @@ function renderBenefits() {
             indicator = " &#x26A0;"; // warning sign
           }
         }
-        const valDisplay = b.value > 0 ? "$" + b.value : "—";
+        const valDisplay = b.value > 0 ? "$" + yearlyValue(b) : "—";
         html += `<tr class="${rowClass}">
           <td></td>
           <td>${b.name}${indicator}</td>
@@ -653,7 +670,7 @@ function renderValue() {
     return;
   }
   const data = selectedCards.map(c => {
-    const totalCredits = c.benefits.reduce((s, b) => s + b.value, 0);
+    const totalCredits = c.benefits.reduce((s, b) => s + yearlyValue(b), 0);
     const net = totalCredits - c.annualFee;
     return { card: c, credits: totalCredits, fee: c.annualFee, net };
   }).sort((a, b) => b.net - a.net);
